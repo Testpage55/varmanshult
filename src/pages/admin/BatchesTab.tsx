@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { daysUntil, daysUntilLabel, fmtDate, kr, lineTotal, pickupWindow, productLabel, shortDate } from '../../lib/format';
 import type { ReportOrder } from '../../lib/reports';
@@ -29,8 +29,8 @@ export function DateBadge({ date, active, size = 'md' }: { date: string; active?
 /* =====================================================================
    LISTA
    ===================================================================== */
-export default function BatchesTab({ batches, openId, initialSub, setOpenId, reload }: {
-  batches: Batch[]; openId: string | null; initialSub?: string; setOpenId: (id: string | null) => void; reload: (select?: string) => Promise<void>;
+export default function BatchesTab({ batches, openId, initialSub, setOpenId, onSub, reload }: {
+  batches: Batch[]; openId: string | null; initialSub?: string; setOpenId: (id: string | null) => void; onSub?: (s: string) => void; reload: (select?: string) => Promise<void>;
 }) {
   const [orders, setOrders] = useState<ReportOrder[] | null>(null);
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
@@ -40,7 +40,7 @@ export default function BatchesTab({ batches, openId, initialSub, setOpenId, rel
 
   const pickups = batches.filter((b) => b.kind !== 'shop');
   const open = pickups.find((b) => b.id === openId);
-  if (open) return <BatchDetail key={open.id + (initialSub ?? '')} batch={open} batches={pickups} initialSub={initialSub} onBack={() => setOpenId(null)} reload={reload} />;
+  if (open) return <BatchDetail key={open.id} batch={open} batches={pickups} initialSub={initialSub} onSub={onSub} onBack={() => setOpenId(null)} reload={reload} />;
 
   const list = pickups
     .filter((b) => (when === 'upcoming' ? daysUntil(b.pickup_date) >= 0 : daysUntil(b.pickup_date) < 0))
@@ -94,8 +94,15 @@ export default function BatchesTab({ batches, openId, initialSub, setOpenId, rel
 /* =====================================================================
    DETALJ
    ===================================================================== */
-function BatchDetail({ batch, batches, initialSub, onBack, reload }: { batch: Batch; batches: Batch[]; initialSub?: string; onBack: () => void; reload: (select?: string) => Promise<void> }) {
+function BatchDetail({ batch, batches, initialSub, onSub, onBack, reload }: { batch: Batch; batches: Batch[]; initialSub?: string; onSub?: (s: string) => void; onBack: () => void; reload: (select?: string) => Promise<void> }) {
   const [sub, setSub] = useState<Sub>((['orders', 'pack', 'products', 'stats'].includes(initialSub ?? '') ? initialSub : 'orders') as Sub);
+  const barRef = useRef<HTMLDivElement>(null);
+  const changeSub = (v: Sub) => {
+    setSub(v); onSub?.(v);
+    // Har man scrollat förbi flikraden: börja nya fliken högst upp under den
+    const el = barRef.current;
+    if (el) { const top = el.getBoundingClientRect().top + window.scrollY - (window.innerWidth >= 640 ? 121 : 64); if (window.scrollY > top) window.scrollTo({ top }); }
+  };
   const [editing, setEditing] = useState(false);
   const [kassa, setKassa] = useState(false);
   const [menu, setMenu] = useState(initialSub === 'more');
@@ -117,7 +124,6 @@ function BatchDetail({ batch, batches, initialSub, onBack, reload }: { batch: Ba
 
   return (
     <div className="space-y-4">
-      <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-semibold text-ink/55 hover:text-ink"><Icon name="arrow" className="h-4 w-4 rotate-180" />Alla utlämningar</button>
 
       <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
         <div className="flex items-start gap-3.5">
@@ -142,8 +148,15 @@ function BatchDetail({ batch, batches, initialSub, onBack, reload }: { batch: Ba
         </div>
       </div>
 
-      <Segmented value={sub} onChange={setSub} className="w-full"
-        options={[['orders', 'Ordrar'], ['pack', 'Packlista'], ['products', 'Sortiment'], ['stats', 'Statistik']] as const} />
+      {/* Fast flikrad: tillbaka + underflikar syns alltid när man scrollar */}
+      <div ref={barRef} className="sticky top-16 z-20 -mx-4 bg-linen/90 px-4 py-2 backdrop-blur-md sm:top-[121px]">
+        <div className="flex items-center gap-2">
+          <button onClick={onBack} aria-label="Alla utlämningar" title="Alla utlämningar"
+            className="grid h-[50px] w-11 shrink-0 place-items-center rounded-xl border border-line bg-white text-ink/70 shadow-sm active:scale-95"><Icon name="arrow" className="h-5 w-5 rotate-180" /></button>
+          <Segmented value={sub} onChange={changeSub} className="min-w-0 flex-1"
+            options={[['orders', 'Ordrar'], ['pack', 'Packa'], ['products', 'Sortiment'], ['stats', 'Statistik']] as const} />
+        </div>
+      </div>
 
       <div key={sub}>
         {sub === 'orders' && <OrdersTab batch={batch} />}

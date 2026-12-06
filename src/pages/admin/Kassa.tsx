@@ -92,19 +92,21 @@ export default function Kassa({ batch, fullscreen, onClose }: { batch: Batch; fu
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4">
         {cart.length === 0 && <div className="grid h-full min-h-[140px] place-items-center text-center text-sm text-ink/45">Tryck på en vara<br />för att lägga till</div>}
         {cart.map((l) => (
-          <div key={l.key} className="flex items-center gap-2 rounded-xl bg-linen p-2">
-            <div className="min-w-0 flex-1 pl-1">
-              <div className="truncate text-sm font-semibold">{productLabel(l.p).title}</div>
-              <div className="text-xs text-ink/55">{l.weight ? `${l.weight.toLocaleString('sv-SE')} kg × ${kr(l.p.price)}/kg` : `${kr(l.p.price)} st`}</div>
+          <div key={l.key} className="rounded-xl bg-linen p-2.5">
+            <div className="flex items-start justify-between gap-3 pl-1">
+              <div className="min-w-0 text-sm font-semibold leading-snug">{productLabel(l.p).title}</div>
+              <div className="shrink-0 text-sm font-bold tabular-nums">{kr(round2(lineSum(l)))}</div>
             </div>
-            {l.weight
-              ? <button onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))} aria-label="Ta bort" className="grid h-9 w-9 place-items-center rounded-lg bg-white text-ink/50"><Icon name="x" className="h-4 w-4" /></button>
-              : <div className="flex items-center gap-1">
-                  <button onClick={() => step(l.key, -1)} className="grid h-9 w-9 place-items-center rounded-lg bg-white shadow-sm"><Icon name="minus" className="h-4 w-4" /></button>
-                  <span className="w-6 text-center font-bold tabular-nums">{l.qty}</span>
-                  <button onClick={() => step(l.key, 1)} className="grid h-9 w-9 place-items-center rounded-lg bg-forest text-white shadow-sm"><Icon name="plus" className="h-4 w-4" /></button>
-                </div>}
-            <div className="w-[72px] text-right text-sm font-bold tabular-nums">{kr(round2(lineSum(l)))}</div>
+            <div className="mt-1.5 flex items-center justify-between gap-2 pl-1">
+              <div className="min-w-0 text-xs text-ink/55">{l.weight ? `${l.weight.toLocaleString('sv-SE')} kg × ${kr(l.p.price)}/kg` : `${kr(l.p.price)} st`}</div>
+              {l.weight
+                ? <button onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))} aria-label="Ta bort" className="grid h-10 w-10 place-items-center rounded-lg bg-white text-ink/50"><Icon name="x" className="h-4 w-4" /></button>
+                : <div className="flex items-center gap-1">
+                    <button onClick={() => step(l.key, -1)} aria-label="Minska" className="grid h-10 w-10 place-items-center rounded-lg bg-white shadow-sm"><Icon name="minus" className="h-4 w-4" /></button>
+                    <span className="w-7 text-center font-bold tabular-nums">{l.qty}</span>
+                    <button onClick={() => step(l.key, 1)} aria-label="Öka" className="grid h-10 w-10 place-items-center rounded-lg bg-forest text-white shadow-sm"><Icon name="plus" className="h-4 w-4" /></button>
+                  </div>}
+            </div>
           </div>
         ))}
       </div>
@@ -137,7 +139,7 @@ export default function Kassa({ batch, fullscreen, onClose }: { batch: Batch; fu
             ))}
           </div>
         )}
-        <div className={cx('grid content-start gap-2.5 overflow-y-auto pb-28 lg:pb-2', fullscreen ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3')}>
+        <div className={cx('grid content-start gap-2.5 overflow-y-auto pb-28 md:pb-2', fullscreen ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3')}>
           {shown.map((p) => {
             const n = inCart(p.id); const left = p.stock_remaining - n; const { title, sub } = productLabel(p);
             return (
@@ -160,7 +162,7 @@ export default function Kassa({ batch, fullscreen, onClose }: { batch: Batch; fu
           {shown.length === 0 && <p className="col-span-full py-10 text-center text-ink/50">{products.length ? 'Inga varor matchar.' : 'Inga varor i kassan ännu. Lägg till under Lager.'}</p>}
         </div>
       </div>
-      <aside className="hidden w-[340px] shrink-0 overflow-hidden rounded-2xl border border-line bg-white shadow-soft lg:flex lg:flex-col">{cartPanel}</aside>
+      <aside className={cx('hidden w-[290px] shrink-0 overflow-hidden rounded-2xl border border-line bg-white shadow-soft md:flex md:flex-col lg:w-[340px]', !fullscreen && 'sticky top-[133px] h-[calc(100dvh-150px)] self-start')}>{cartPanel}</aside>
     </div>
   );
 
@@ -178,7 +180,7 @@ export default function Kassa({ batch, fullscreen, onClose }: { batch: Batch; fu
 
       {/* Mobil: kundkorg längst ner */}
       {cart.length > 0 && !cartOpen && (
-        <div className={cx('fixed inset-x-0 z-40 px-3 lg:hidden', fullscreen ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))]' : 'bottom-[calc(76px+env(safe-area-inset-bottom))] sm:bottom-6')}>
+        <div className={cx('fixed inset-x-0 z-40 px-3 md:hidden', fullscreen ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))]' : 'bottom-[calc(76px+env(safe-area-inset-bottom))] sm:bottom-6')}>
           <button onClick={() => setCartOpen(true)} className="mx-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl bg-ink p-3 pl-4 text-left text-white shadow-lifted">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 font-bold">{count}</span>
             <span className="flex-1"><span className="block text-xs text-white/60">Kundkorg</span><span className="text-xl font-bold">{kr(total)}</span></span>

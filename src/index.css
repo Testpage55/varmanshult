@@ -3,11 +3,16 @@
 @tailwind utilities;
 
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
   body {
     @apply bg-linen font-sans text-ink antialiased;
     overscroll-behavior-y: none;
+    overflow-x: clip;
   }
+  /* Kort i rutnät/flex får krympa – annars trycker långa namn ut sidan i sidled */
+  .grid > *, .flex-1 { min-width: 0; }
+  /* iOS zoomar in på fält med text under 16px – undvik det på mobil/iPad */
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
   ::selection { @apply bg-forest-soft text-forest; }
   select {
     appearance: none;

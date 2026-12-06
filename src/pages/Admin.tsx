@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { isDemo } from '../lib/supabase';
@@ -26,9 +27,11 @@ export default function Admin() {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTabState] = useState<Tab>('today');
+  const [params, setParams] = useSearchParams();
+  const TAB_KEYS = ['today', 'batches', 'shop', 'customers', 'reports', 'settings'];
+  const tab = (TAB_KEYS.includes(params.get('v') ?? '') ? params.get('v') : 'today') as Tab;
+  const open = tab === 'batches' && params.get('b') ? { id: params.get('b')!, sub: params.get('s') ?? undefined } : null;
   const [batches, setBatches] = useState<Batch[] | null>(null);
-  const [open, setOpen] = useState<{ id: string; sub?: string } | null>(null);
   const [newBatch, setNewBatch] = useState(false);
 
   const check = useCallback(async () => {
@@ -41,8 +44,10 @@ export default function Admin() {
   const loadBatches = useCallback(async () => { setBatches(await api.listBatches()); }, []);
   useEffect(() => { if (auth === 'in') void loadBatches(); }, [auth, loadBatches]);
 
-  const setTab = (t: Tab) => { setTabState(t); if (t !== 'batches') setOpen(null); window.scrollTo({ top: 0 }); };
-  const openBatch = (id: string, sub?: string) => { setOpen({ id, sub }); setTabState('batches'); window.scrollTo({ top: 0 }); };
+  // Varje vy får en egen post i historiken: bakåtknapp och bakåtsvep tar dig tillbaka i appen
+  const go = (p: Record<string, string>, replace = false) => { setParams(p, { replace }); window.scrollTo({ top: 0 }); };
+  const setTab = (t: Tab) => { if (t !== tab || open) go(t === 'today' ? {} : { v: t }); else window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openBatch = (id: string, sub?: string) => go(sub ? { v: 'batches', b: id, s: sub } : { v: 'batches', b: id });
 
   async function login(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr('');
@@ -107,7 +112,8 @@ export default function Admin() {
         {!batches ? <Spinner /> : (
           <>
             {tab === 'today' && <TodayTab batches={batches} openBatch={openBatch} goto={setTab} onNewBatch={() => setNewBatch(true)} />}
-            {tab === 'batches' && <BatchesTab batches={batches} openId={open?.id ?? null} initialSub={open?.sub} setOpenId={(id) => setOpen(id ? { id } : null)} reload={loadBatches} />}
+            {tab === 'batches' && <BatchesTab batches={batches} openId={open?.id ?? null} initialSub={open?.sub} setOpenId={(id) => (id ? openBatch(id) : go({ v: 'batches' }))}
+              onSub={(s) => open && setParams({ v: 'batches', b: open.id, s }, { replace: true })} reload={loadBatches} />}
             {tab === 'shop' && <ShopTab batches={batches} />}
             {tab === 'customers' && <CustomersTab />}
             {tab === 'reports' && <ReportsTab onOpenBatch={(id) => openBatch(id, 'stats')} />}
